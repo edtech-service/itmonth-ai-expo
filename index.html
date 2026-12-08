@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>資訊月 AI主題館 虛擬展場</title>
+<meta name="claude:search" content="2026 資訊月「共創AI新時代」AI主題館的線上虛擬展場。玩家操控一個小人物在俯視角的展館平面上走動，走進六大站點與十六個攤位查看展品介紹、講堂議程，並收集 AI 護照印章。像一款展覽導覽小遊戲，有小地圖、自動導航與手機搖桿。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 熱鬧但清楚的展場導覽遊戲，像現場拿到的互動地圖
+   IDEA: 展館俯視平面圖本身就是遊戲場，攤位就是關卡
+   PICTURE: 全螢幕可走動的主題館，人物、工作人員、參觀人潮
+   COLOUR+TYPE: 夜藍外框 + 暖白地坪 + 六站各自的實色；Noto Sans TC
+   LAYOUT: 畫面就是展場，HUD 浮在四角，資訊從右側抽屜滑出 */
+:root{color-scheme:dark;--bg:#0d1326;--ui:#121a33;--ui2:#1b2547;--line:#2b3866;--ink:#eef1fb;--mute:#a3acc9;--card:#fff;--cink:#161a2b;--hot:#ffd23f;
+--s1:#0f9d92;--s2:#2f9e44;--s3:#7048c4;--s4:#e8770e;--s5:#d6336c;--s6:#2563d9}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.hud{position:fixed;z-index:5;display:flex;gap:8px;align-items:center}
+#tl{top:12px;left:12px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+#tr{top:12px;right:12px}
+.brand{background:var(--ui);border:1px solid var(--line);border-radius:14px;padding:7px 14px 7px 10px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #0006}
+.brand b{font-size:15px;font-weight:900;letter-spacing:.5px}.brand small{display:block;color:var(--mute);font-size:12px;line-height:1.2}
+.inf{width:34px;height:20px}
+#loc{background:var(--ui);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 20px #0006}
+#loc i{width:10px;height:10px;border-radius:50%;background:#888;display:inline-block}
+.hb{background:var(--ui);border:1px solid var(--line);border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;display:flex;align-items:center;gap:6px;box-shadow:0 6px 20px #0006;font-size:14px;font-weight:700}
+.hb:hover{background:var(--ui2)}
+.hb .n{background:var(--hot);color:#1a1a1a;border-radius:999px;padding:0 8px;font-size:12px}
+@media(max-width:720px){.brand small,#tr .lbl{display:none}#tr{top:66px;right:12px}#tl{max-width:calc(100% - 24px)}#mini{display:none}}
+</style>
+<div class="hud" id="tl">
+  <div class="brand"><svg class="inf" viewBox="0 0 68 40" aria-hidden="true"><defs><linearGradient id="ig" x1="0" x2="1"><stop offset="0" stop-color="#22c3b4"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff5c8a"/></linearGradient></defs><path d="M34 20c-6-8-11-13-18-13a13 13 0 0 0 0 26c7 0 12-5 18-13s11-13 18-13a13 13 0 0 1 0 26c-7 0-12-5-18-13z" fill="none" stroke="url(#ig)" stroke-width="6" stroke-linecap="round"/></svg><div><b>資訊月 AI主題館</b><small>共創AI新時代・線上體驗版</small></div></div>
+  <div id="loc"><i></i><span>入口大廳</span></div>
+</div>
+<div class="hud" id="tr">
+  <button class="hb" id="bGuide" title="導覽 (M)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="lbl">導覽</span></button>
+  <button class="hb" id="bPass" title="AI 護照 (P)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 16h6"/></svg><span class="lbl">AI 護照</span><span class="n" id="pc">0/16</span></button>
+  <button class="hb" id="bHelp" title="操作說明 (H)">?</button>
+</div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:6;background:var(--card);color:var(--cink);border-radius:16px;padding:12px 14px 12px 12px;display:flex;gap:12px;align-items:center;box-shadow:0 14px 40px #0008;transition:.25s;max-width:min(560px,calc(100% - 150px))}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast .num{flex:none;width:42px;height:42px;border-radius:12px;color:#fff;font-weight:900;font-size:20px;display:grid;place-items:center}
+#toast .t1{font-size:12px;color:#5b6380;line-height:1.3}#toast .t2{font-weight:900;font-size:16px;line-height:1.3}
+#toast button{flex:none;border:0;background:var(--cink);color:#fff;border-radius:10px;min-height:44px;padding:0 14px;font-weight:700}
+#toast kbd{background:#ffffff26;border-radius:5px;padding:0 6px;margin-left:4px;font-size:12px}
+@media(max-width:720px){#toast{bottom:auto;top:124px;max-width:calc(100% - 24px);width:calc(100% - 24px)}#toast kbd{display:none}}
+#mini{position:fixed;right:12px;bottom:12px;z-index:5;background:var(--ui);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 8px 24px #0008}
+#mini canvas{display:block;width:250px;height:142px;border-radius:8px;cursor:crosshair}
+#mini div{font-size:11px;color:var(--mute);margin-top:4px;display:flex;justify-content:space-between}
+</style>
+<div id="toast" role="status"><div class="num">1</div><div style="flex:1"><div class="t1"></div><div class="t2"></div></div><button id="tOpen">查看展品<kbd>E</kbd></button></div>
+<div id="mini"><canvas id="mm" width="500" height="284" aria-label="小地圖，點一下前往"></canvas><div><span>小地圖・點一下前往</span><span id="zl">滾輪縮放</span></div></div>
+
+<style>
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);z-index:20;background:#f6f7fb;color:var(--cink);transform:translateX(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;box-shadow:-20px 0 50px #0007}
+#drawer.on{transform:none}
+#dHead{padding:18px 20px 16px;color:#fff;position:relative}
+#dHead .k{font-size:13px;opacity:.9;font-weight:700}
+#dHead h2{margin:4px 0 4px;font-size:26px;line-height:1.15;font-weight:900;text-wrap:balance}
+#dHead p{margin:0;font-size:14px;opacity:.95}
+.x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:12px;border:0;background:#0003;color:#fff;font-size:22px}
+#dBody{overflow-y:auto;padding:16px 16px 40px;flex:1;-webkit-overflow-scrolling:touch}
+.sec{margin:0 0 16px}.sec h3{font-size:13px;color:#5b6380;margin:0 0 8px;font-weight:700}
+.desc{font-size:15px;line-height:1.65;margin:0 0 14px}
+.pcard{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 2px 0 #e3e6ef,0 6px 18px #1a1f3a12}
+.pcard h4{margin:0 0 2px;font-size:18px;line-height:1.3;font-weight:900}
+.unit{font-size:13px;color:#5b6380;margin-bottom:8px}
+.star{display:inline-block;background:#ffd23f;color:#3a2a00;font-size:12px;font-weight:900;border-radius:6px;padding:1px 8px;margin-bottom:6px}
+.stb{display:inline-block;color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;margin:0 6px 6px 0}
+.play{background:#f1f3fa;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.play b{display:block;font-size:12px;color:#5b6380;margin-bottom:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:#eef0f7;border-radius:999px;padding:3px 10px;font-size:13px}
+.feat{margin:8px 0 0;padding-left:18px;font-size:14px}.feat li{margin:2px 0}
+.note{font-size:12px;color:#6b7280;margin-top:8px}
+.talk{font-size:13px;margin-top:8px;color:#1d4ed8;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:#fff;border-radius:12px;padding:10px;font-size:12px;color:#5b6380;box-shadow:0 2px 0 #e3e6ef}
+.stats b{display:block;font-size:22px;color:var(--cink);font-weight:900;line-height:1.1}
+.days{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.days button{flex:none;border:0;border-radius:10px;background:#e7eaf3;min-height:44px;padding:0 14px;font-weight:700}
+.days button.on{background:var(--s6);color:#fff}
+.lec{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;box-shadow:0 2px 0 #e3e6ef}
+.lec time{font-weight:900;font-size:14px;white-space:nowrap;color:var(--s6)}
+.lec b{display:block;font-size:15px;line-height:1.4}.lec span{font-size:13px;color:#5b6380}
+.wish{display:flex;gap:8px;margin-top:8px}
+.wish input{flex:1;background:#fff;color:#161a2b;font:inherit;font-size:16px;border:2px solid #d8dcea;border-radius:12px;padding:0 12px;min-height:44px}
+.wish button{border:0;border-radius:12px;background:var(--s5);color:#fff;font-weight:700;padding:0 16px;min-height:44px}
+.wl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.wl li{background:#fff4f8;border-left:4px solid var(--s5);border-radius:8px;padding:8px 10px;font-size:14px}
+.src{font-size:12px;color:#7a8199;margin-top:18px}
+.src a{color:#3b5bdb}
+.gobtn{border:0;border-radius:10px;background:var(--cink);color:#fff;min-height:40px;padding:0 12px;font-weight:700;font-size:13px;margin-top:8px}
+@media(max-width:720px){#drawer{top:auto;width:100%;height:78%;border-radius:20px 20px 0 0;transform:translateY(105%)}#drawer.on{transform:none}}
+</style>
+<aside id="drawer" aria-live="polite"><div id="dHead"><button class="x" id="dX" aria-label="關閉">×</button><div class="k"></div><h2></h2><p></p></div><div id="dBody"></div></aside>
+
+<style>
+#guide{position:fixed;top:72px;left:12px;bottom:12px;width:min(330px,calc(100% - 24px));z-index:15;background:var(--ui);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px #0009;display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#guide.on{transform:none}
+#guide header{padding:14px 16px 8px;display:flex;justify-content:space-between;align-items:center}
+#guide header b{font-size:17px;font-weight:900}
+#guide header button{border:0;background:transparent;color:var(--mute);width:44px;height:44px;font-size:22px}
+#gList{overflow-y:auto;padding:0 12px 14px}
+.gst{margin-bottom:12px}
+.gsh{display:flex;gap:10px;align-items:center;padding:6px 4px}
+.gsh i{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:900;color:#fff}
+.gsh b{font-size:15px}.gsh small{display:block;color:var(--mute);font-size:12px;line-height:1.2}
+.gb{width:100%;text-align:left;border:0;background:var(--ui2);border-radius:10px;padding:8px 10px 8px 38px;margin-top:4px;min-height:44px;font-size:14px;position:relative}
+.gb:hover{background:#26325e}
+.gb small{display:block;color:var(--mute);font-size:12px}
+.gb.done::before{content:"";position:absolute;left:12px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--hot)}
+.gb:not(.done):not(.plain)::before{content:"";position:absolute;left:12px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;border:2px solid #56628f}
+.gtip{font-size:12px;color:var(--mute);padding:4px 6px 10px}
+</style>
+<nav id="guide" aria-label="展區導覽"><header><b>六站導覽・點攤位自動前往</b><button id="gX" aria-label="關閉">×</button></header><div id="gList"></div></nav>
+
+<style>
+.modal{position:fixed;inset:0;z-index:30;background:#070b18cc;display:none;place-items:center;padding:16px;backdrop-filter:blur(4px)}
+.modal.on{display:grid}
+.box{background:#fff;color:var(--cink);border-radius:22px;max-width:640px;width:100%;max-height:calc(100% - 20px);overflow-y:auto;padding:24px;position:relative;box-shadow:0 30px 80px #000a}
+.box h2{margin:0 0 6px;font-size:28px;font-weight:900;line-height:1.1}
+.box .x{background:#eef0f7;color:var(--cink)}
+.stamps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.stamp{aspect-ratio:1;border-radius:50%;border:2px dashed #cfd4e3;display:grid;place-items:center;text-align:center;font-size:12px;line-height:1.25;padding:8px;color:#9aa1b8;position:relative}
+.stamp.on{border:3px solid currentColor;transform:rotate(-8deg);font-weight:900}
+.stamp em{position:absolute;top:4px;font-style:normal;font-size:11px}
+@media(max-width:480px){.stamps{grid-template-columns:repeat(3,minmax(0,1fr))}.box{padding:18px}}
+.bar{height:10px;background:#eef0f7;border-radius:99px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#22c3b4,#ffd23f,#ff5c8a);width:0;transition:width .5s}
+</style>
+<div class="modal" id="pass"><div class="box"><button class="x" data-close aria-label="關閉">×</button><h2>我的 AI 護照</h2><div style="color:#5b6380">走進每個攤位就會自動蓋章。集滿 16 章，就能到第 5 站和數位分身合照抽 AI 筆電（線上體驗版僅為模擬）。</div><div class="bar"><i id="pbar"></i></div><div class="stamps" id="stamps"></div><div id="myw"></div></div></div>
+
+<style>
+#intro{background:radial-gradient(1200px 600px at 70% -10%,#1f3a8a55,transparent),radial-gradient(800px 500px at 0% 110%,#0f9d9244,transparent),#0b1022}
+#intro .box{max-width:760px;background:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:center}
+.hero h1{font-size:clamp(32px,4.4vw,46px);word-break:keep-all;line-height:1.05;margin:6px 0 10px;font-weight:900;text-wrap:balance}
+.closed{display:inline-block;background:#161a2b;color:#ffd23f;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:700}
+.meta{font-size:14px;color:#4b5270;margin:10px 0}
+.av{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.av button{border:2px solid #e3e6ef;background:#f6f7fb;border-radius:14px;padding:6px 4px 8px;font-size:12px;font-weight:700;color:#3a405a}
+.av button.on{border-color:#161a2b;background:#fff;box-shadow:0 4px 0 #161a2b}
+.av canvas{width:100%;height:auto;display:block}
+.nm{display:flex;gap:8px;align-items:center;font-size:14px}
+.nm input{background:#fff;color:#161a2b;font:inherit;font-size:16px;border:2px solid #d8dcea;border-radius:12px;padding:0 12px;min-height:44px;width:160px}
+.go{margin-top:16px;width:100%;border:0;border-radius:16px;min-height:56px;font-size:19px;font-weight:900;background:#161a2b;color:#fff;box-shadow:0 5px 0 #ffd23f}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #ffd23f}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:14px;align-items:center;margin-top:8px}
+.keys kbd{background:#eef0f7;border-radius:6px;padding:2px 8px;font:700 13px/1.4 inherit;white-space:nowrap;border-bottom:2px solid #cfd4e3}
+.seq{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.seq span{color:#fff;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}.av{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<div class="modal on" id="intro"><div class="box">
+  <div class="hero">
+    <div>
+      <span class="closed">2026 已閉幕・明年見 2027.11.11–13</span>
+      <h1>AI！不只如此。</h1>
+      <div style="font-size:16px">六個站，把看不懂的科技，變成看得懂、玩得到、帶得走的 AI 體驗。這是 AI 主題館的線上版：操控你的角色，從左下角入口出發，照 1→6 逛一圈。</div>
+      <div class="meta">原展期 2026/11/12（四）–11/15（日）・台北世貿一館</div>
+      <div class="seq" id="seq"></div>
+    </div>
+    <div>
+      <b style="font-size:14px">選一個角色</b>
+      <div class="av" id="av"></div>
+      <div class="nm"><label for="nmI">名牌</label><input id="nmI" maxlength="8" value="訪客"></div>
+      <div class="keys">
+        <span><kbd>WASD</kbd> <kbd>方向鍵</kbd></span><span>走動（按住 Shift 快走）</span>
+        <span><kbd>點地板</kbd></span><span>自動走過去；點攤位會走到並打開介紹</span>
+        <span><kbd>E</kbd> <kbd>空白鍵</kbd></span><span>查看所在攤位的展品</span>
+        <span><kbd>M</kbd> <kbd>P</kbd></span><span>導覽清單／AI 護照</span>
+      </div>
+    </div>
+  </div>
+  <button class="go" id="start">進入主題館</button>
+</div></div>
+<div class="modal" id="done"><div class="box" style="text-align:center"><button class="x" data-close aria-label="關閉">×</button><h2>16 章全部集滿！</h2><p style="font-size:16px">你已經走完 AI 主題館六站。現場的你，這時候會到第 5 站和自己的數位分身合照，參加 AI 筆電抽獎。</p><p class="note">線上體驗版不含實際抽獎。2027 資訊月見！</p></div></div>
+
+<style>
+#joy{position:fixed;left:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#ffffff14;border:2px solid #ffffff30;z-index:6;display:none;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffffffcc;box-shadow:0 4px 12px #0006}
+#act{position:fixed;right:24px;bottom:calc(30px + env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%;border:0;background:var(--hot);color:#1a1a1a;font-weight:900;font-size:15px;z-index:6;display:none;box-shadow:0 6px 0 #b8901a}
+body.touch #joy,body.touch #act{display:block}
+</style>
+<div id="joy" aria-hidden="true"><i></i></div>
+<button id="act">查看</button>
+<canvas id="game" tabindex="0" aria-label="AI主題館虛擬展場，使用方向鍵移動"></canvas>
+
+<script>
+{
+// ===== 資料：取自 ai2026.itmonth.tw 主題館規劃資料（11/09 最終版平面圖座標）=====
+const ST=[null,
+ {n:'AI 就在你身邊',stage:'發現',c:'#0f9d92',sub:'原來每天都在接觸AI',d:'從搜尋、手機、智慧服務與生活數據出發，發現AI其實早已融入日常。建立基本認知，也重新理解自己每天都在接觸哪些AI。',tp:['AI 手機','AI 搜尋','翻譯','導航','影音推薦','影像辨識','AI 迷思破解'],b:[23,350]},
+ {n:'AI 生活智慧王',stage:'共鳴',c:'#2f9e44',sub:'AI不只聊天，還能真的幫生活解決問題',d:'從居家安全、學習、健康、旅遊到生活服務，看見AI如何真正解決日常問題，讓生活更便利、更安心。',tp:['智慧家庭','健康管理','樂齡照護','AI 學習','防詐資安','智慧客服'],b:[166,202]},
+ {n:'AI 職場新同事',stage:'思考',c:'#7048c4',sub:'未來不是只有「使用AI」，AI 將成為與你一起工作的夥伴',d:'從AI客服、Agent、智慧會議到工作流程，認識AI如何成為新的協作夥伴，也思考未來需要具備哪些能力。',tp:['企業導入','未來職涯','AI 面試','AI 創業','AI Agent'],b:[335,74]},
+ {n:'AI 創作實驗室',stage:'體驗',c:'#e8770e',sub:'別只看別人操作，自己動手操作 AI',d:'親手操作生成式AI與創作工具，把文字、圖像與想法變成作品，從「知道AI」進一步變成「真的會用AI」。',tp:['AI 寫作','AI 繪圖','AI 音樂','AI 影片','多模態生成'],b:[335,184]},
+ {n:'共創資訊月',stage:'參與',c:'#d6336c',sub:'和自己的數位分身許願，未來將如何透過 AI 改變世界',d:'透過AI互動與個人化體驗，留下屬於自己的數位成果，從參觀者變成AI新時代的參與者。',tp:['智慧城市','AI for SDGs','智慧防災','未來生活情境','AI 沉浸展示'],b:[624,23]},
+ {n:'AI 時代講堂',stage:'展望',c:'#2563d9',sub:'從體驗走向更完整的理解',d:'聚焦 AI 在真實場景中的應用方式，從倫理判斷、知識整理、工作流程、創意表達到組織導入，看見 AI 如何從單一工具展示，走向可以被理解、被操作、被應用的日常實務。',tp:['AI 應用','資安防詐','智慧生活','數位生產力'],b:[754,23]}];
+
+const P={
+ time:{st:1,t:'資訊月時光機',u:'黠可創意行銷',d:'資訊月47年，見證每個時代的未來！'},
+ retail:{st:1,t:'Retail 擬真人智慧零售系統',u:'愛吠的狗',d:'擬真人智慧零售系統，看 AI 怎麼在零售現場接待與服務客人。'},
+ twnic:{st:1,t:'台灣網路調查報告',u:'TWNIC 台灣網路資訊中心',d:'用《台灣網路報告》的調查數據，看台灣人現在怎麼上網、怎麼使用 AI，建立對 AI 的基本認知。',pl:'用數據看台灣人現在怎麼上網、怎麼用 AI。',lec:'11/12（四）16:00'},
+ fraud:{st:2,t:'防詐守衛',u:'中華電信',d:'以 AI 技術多項功能，讓民眾即時辨識詐騙、降低受害風險，建立安全、可信賴的數位生活環境。',tag:'長輩推薦・防詐'},
+ hami:{st:2,t:'Hami Cam 智慧攝影機',u:'中華電信',star:1,d:'提供 2K 高畫質影像，採台製核心晶片與高規格傳輸加密。具備家人守護功能，可在特定時段進行 AI 辨識，平衡隱私與安全；結合寵物行為偵測與 AI 影像解析，自動生成寵物日記與 Vlog，並提供 7 天全時雲端錄影。',pl:'不在家，也能先看見真正需要注意的事。AI 協助辨識人、寵物、聲音與關注區域，讓家庭守護多一層主動提醒。',f:['守護時段：指定時段偵測家人，兼顧隱私與安全','區域偵測：圈出重點區域進行關注','小管家：快速搜尋寵物活動記錄','人臉辨識、人形／寵物動態偵測','哭聲、人聲、警報聲音偵測','即時 App 推播提醒'],to:'家庭用戶、寵物飼養者'},
+ xumi:{st:2,t:'XUMI SEL AI 數位學習系統',u:'旭聯科技',d:'Flamma 是專為 K12 校園打造的 AI 社會情緒學習平台，整合 AI 學習管理平台、SEL 學習日誌與親師聯絡簿 App。透過 AI 數位學伴 KhiKUN 提供 24 小時學習與情緒支持；教師可運用 AI 工具箱、智慧出題與影像轉譯，提升教學效率。',pl:'用 AI 陪孩子做情緒與社會學習。',f:['情緒日記同理學伴：日常記錄與情緒溫度計','觀察週報親師推播：AI 彙整一週情緒小報','智慧備課行政減負：AI 自動出題與影像轉譯'],to:'K12 學生及教師'},
+ abc:{st:2,t:'ABoundCity 樂齡照護 App',u:'旭聯科技',d:'以手機 App 為核心的智慧陪伴平台，透過智慧大腦協助使用者管理生活、掌握資訊與建立社群連結，首創 ABC 樂齡生活模式。',pl:'看 AI 怎麼陪長輩生活、照顧健康。',f:['飲食紀錄與 AI 自動辨識','健康提醒與看診提醒','生活記事與日常管理','財經資訊與產業趨勢','興趣交流與社群互動'],to:'樂齡族、成人教育'},
+ sense:{st:2,t:'非接觸式 AI 生理感測',u:'創意點子',d:'只要一個鏡頭，30 秒，完成 8 項檢測。不用穿戴任何儀器，對著鏡頭就能估測多項生理數值。',pl:'不用穿戴儀器，對著鏡頭 30 秒估測多項生理數值。',f:['心率（BPM）','血氧（SpO₂）','血壓（mmHg）','呼吸率','壓力指數','疲勞程度','身體水分','心率變異（HRV）'],note:'數值為 AI 估測，僅供參考，不作為醫療診斷。',lec:'11/13（五）15:00',tag:'長輩推薦・健康'},
+ claire:{st:2,t:'Claire 擬真人智慧電話客服系統',u:'愛吠的狗',d:'擬真人智慧電話客服系統。現場以「AI 居酒屋點餐」情境示範：打通電話，跟 AI 店員完成一輪點餐。',pl:'打通電話跟 AI 店員點一輪居酒屋，猜猜你聽不聽得出是 AI。',f:['擬真人語音對話','電話點餐情境示範（AI 居酒屋）','中、日、英多語選單']},
+ temple:{st:2,t:'趣拜拜：AI 虛擬實境廟宇',u:'嗨波互動',d:'AI 虛擬實境廟宇參訪。用手機走進虛擬廟宇，跟著導覽認識傳統文化與建築。',pl:'走進 AI 虛擬實境廟宇，看傳統文化怎麼跟科技結合。',tag:'可拍照分享・親子'},
+ secure:{st:3,t:'SecureMeet 智慧會議系統',u:'愛吠的狗',d:'跨語言智慧會議系統，開會時 AI 即時翻譯，並自動留下語音紀錄與逐字稿。',pl:'跨語言開會，AI 即時翻譯並自動寫好逐字稿。',f:['即時翻譯','語音紀錄','自動逐字稿']},
+ ar:{st:3,t:'AI × AR 互動英語口說',u:'光時代',d:'在真實場域（咖啡廳、超商、校園）進行任務式英語口說學習，四個步驟完成一次情境任務。',pl:'在咖啡廳、超商等 AR 情境跟 AI 練英文，當場拿分數。',f:['掃描空間節點：在真實場景掃描 LightTag，觸發情境任務','與 AI NPC 對話：用英語完成點餐、購物等互動任務','即時回饋：AI 即時評估發音與用語','學習歷程：量化能力與成長'],tag:'學生推薦・家長推薦'},
+ manta:{st:3,t:'MantaGO AI 客服',u:'以力科技',d:'AI 客服平台，把 LINE、Instagram、WhatsApp、Messenger 等通訊軟體的訊息集中在同一個介面，協助商家自動回覆與管理對話。',pl:'幫商家在 LINE、WhatsApp 自動回覆客人訊息。',f:['多通訊平台訊息整合','AI 自動回覆','對話分類與管理'],lec:'11/13（五）13:00'},
+ bunni:{st:3,t:'BunniAI 幫你AI',u:'和盟電子商務',star:1,d:'一張商品圖，能不能一路走到多通路上架？從情境視覺、銷售頁、內容生成到發布，四個方案串成一條 AI 電商工作流。',f:['AI 智慧商品情境視覺：商品照轉成主圖、情境美照、活動圖與社群素材','AI 智慧銷售頁生成：依賣點與客群產出一頁式銷售內容','AI 智慧商品內容生成：文案、標題、商品圖與詳細說明圖一次生成','AI 智慧多通路商品發布：資料標準化，快速多通路上架'],to:'零售、餐飲、觀光旅宿等中小企業與電商店家',lec:'11/13（五）13:00'},
+ mitac:{st:3,t:'MiTAC Agent Builder',u:'神通資訊科技 MiTAC',d:'企業 AI Agent 建置平台，看 AI 如何成為處理工作流程的協作夥伴。',lec:'11/13（五）16:00'},
+ vibe:{st:3,t:'Vibe Coding 體驗站',u:'創點子品牌科技',d:'用說的寫程式：用自然語言描述需求，讓 AI 協助產出可運作的小工具。'},
+ canva:{st:4,t:'Canva x ChatGPT AI 體驗工作坊',u:'創點子品牌科技',d:'親手操作 Canva AI 與 ChatGPT，把文字、圖像與想法變成自己的海報或卡片，從「知道 AI」變成「真的會用 AI」。',pl:'用 Canva AI 加 ChatGPT，現場做出自己的海報或卡片帶回家。',lec:'11/14（六）14:00'},
+ pass:{st:5,t:'AI 護照 × 資訊月探索小幫手',u:'嗨波互動',d:'線上先跟「資訊月探索小幫手」完成 6 步設定，拿到你的攤位與活動推薦；到現場第 5 站創建 AI 分身、領 AI 護照，邊逛邊解鎖任務領取贈品，再和數位分身合照抽 AI 筆電。',pl:'創建自己的 AI 分身，許願未來科技可以做到的事。',tag:'互動體驗・全家適合'}
+};
+// 自寫補述（官網未列說明者）：retail、mitac、vibe 的一句話說明
+const B=[
+ {id:'twnic',st:1,s:'TWNIC',r:[19,457,43,64],p:['twnic'],g:'看看台灣人怎麼用 AI！'},
+ {id:'time',st:1,s:'黠可創意',r:[12,339,63,79],p:['time'],g:'坐上資訊月時光機！'},
+ {id:'retail',st:1,s:'愛吠的狗',r:[155,344,63,58],p:['retail'],g:'歡迎光臨，我是 AI 店員'},
+ {id:'cht',st:2,s:'中華電信',r:[12,118,95,204],p:['fraud','hami'],v:1,g:'一起來辨識詐騙訊息'},
+ {id:'xumi',st:2,s:'旭聯科技',r:[155,191,115,138],p:['xumi','abc'],g:'AI 陪孩子、陪長輩'},
+ {id:'temple',st:2,s:'嗨波互動',r:[12,6,95,93],p:['temple'],g:'用手機去拜拜吧'},
+ {id:'sense',st:2,s:'創意點子',r:[178,12,33,35],p:['sense'],g:'對著鏡頭 30 秒'},
+ {id:'claire',st:2,s:'愛吠的狗',r:[234,12,36,35],p:['claire'],g:'來電點一輪居酒屋？'},
+ {id:'light',st:3,s:'光時代',r:[324,63,76,77],p:['ar'],g:'Let\'s speak English!'},
+ {id:'bunni',st:3,s:'和盟',r:[373,10,29,40],p:['bunni'],g:'一張圖走到多通路上架'},
+ {id:'secure',st:3,s:'愛吠的狗',r:[412,10,30,40],p:['secure'],g:'跨語言開會沒問題'},
+ {id:'manta',st:3,s:'以力科技',r:[451,10,33,40],p:['manta'],g:'AI 幫小店回訊息'},
+ {id:'mitac',st:3,s:'MiTAC',r:[613,235,105,124],p:['mitac'],g:'打造你的 AI Agent'},
+ {id:'cdz',st:4,s:'創點子品牌科技',r:[324,173,227,186],p:['canva','vibe'],g:'做一張你的 AI 海報！'},
+ {id:'pass',st:5,s:'嗨波互動・AI 護照',r:[613,12,105,207],p:['pass'],g:'來和數位分身許願'},
+ {id:'hall',st:6,s:'AI 時代講堂',r:[743,12,185,347],p:[],g:'每天 13:00 開講'}
+];
+const INFO={id:'info',s:'服務台',r:[96,440,80,60]};
+const LEC={'11/12（四）':[['13:00–13:50','你的時間去哪了？用對 AI 工具，把「說過的話」變成生活資產','黃上嘉（Max）・Plaud 台灣區市場負責人'],['14:00–14:50','AI 時代的學術倫理挑戰：不只抄襲，如何面對 AI 幻覺與 AI 輔助的誠信防線','帥爸雲書苑教育科技 創辦人暨總經理'],['15:00–15:50','一句話，變成一個網站：AI 時代的知識整理術——從老師的教案到店家的招牌','Tony・陽光影業科技 行銷經理'],['16:00–16:50','AI 時代，你還對自己所見都信以為真嗎？','李曉陽、張雅翔、林易澍、宋怡靜・TWNIC 台灣網路資訊中心']],
+ '11/13（五）':[['13:00–13:50','AI × 電商新時代：Bunni AI 智慧營運應用分享／LINE 圈與 WhatsApp 圈：MantaGO 在日本與東南亞的市場攻略','袁榆柔 Linda・和盟電子商務 總監；徐郁涵・以力科技 共同創辦人暨執行長'],['14:00–14:50','從生成式 AI 到自主營運：跨產業 AI Agent 與學習回饋平台的實務落地','鍾貴初・預約科技行銷 創辦人'],['15:00–15:50','從生成式 AI 到產業落地：企業 AI 創新應用與實務案例','陸意志・創意點子 創辦人'],['16:00–16:50','主權 AI 落地：掌握流程、資料、算力三主權','王靖葳・神通資訊科技 AI 創新應用開發處副理']],
+ '11/14（六）':[['13:00–13:50','AIGC 賦能 IP：從零打造百萬觀看 AI 漫劇與商業變現實戰','小星 ArkComicRay・可米射線 執行長'],['14:00–14:50','AI 時代的內容缺口趨勢，與 Canva 解決方案','Steven・創點子品牌科技 CEO'],['15:00–15:50','AI 之上：當答案變得廉價，定義問題的人開始掌握未來','閃琳・大勢學院 創辦人'],['16:00–16:50','透過教師 AI 筆記軟體，輕鬆掌控各班教學進度！','胡兆棨・科學毛怪生物資訊科技 執行長']],
+ '11/15（日）':[['13:00–13:50','工作坊｜AI DAW 音樂工作坊','左永寧・星創音樂 技術長'],['14:00–14:50','AI 時代的學習進化論：生成式 AI 如何翻轉日常，打造下一代「方舟人才」','梁仁楷・中央大學資訊工程博士'],['15:00–15:50','Be Builder：組織導入 AI 的第三條路','林上哲・nuva 創辦人暨執行長']]};
+
+// ===== 世界 =====
+const S=2.4,W=935*S,H=532*S,R=10,C=6;
+const inHall=(x,y,m)=>(x>=m&&y>=m&&x<=W-m&&y<=365*S-m)||(x>=m&&y>=m&&x<=286*S-m&&y<=H-m);
+const wr=a=>({x:a[0]*S,y:a[1]*S,w:a[2]*S,h:a[3]*S});
+const solids=[],chairs=[],tables=[];
+B.forEach(b=>{b.R=wr(b.r);const q=b.R;
+ if(b.id==='hall'){const st={x:q.x+16,y:q.y+14,w:q.w-32,h:84};solids.push(st);b.k=st;
+  for(let yy=q.y+140;yy<q.y+q.h-90;yy+=46)for(let xx=q.x+30;xx<q.x+q.w-30;xx+=40){if(Math.abs(xx-(q.x+q.w/2))<26)continue;chairs.push({x:xx,y:yy})}
+  b.desk={x:q.x+20,y:q.y+q.h-60,w:110,h:34};solids.push(b.desk);return}
+ if(b.v){b.k={x:q.x+10,y:q.y+q.h*.14,w:q.w*.26,h:q.h*.72}}
+ else{const kh=Math.min(q.h*.3,30);b.k={x:q.x+q.w*.14,y:q.y+8,w:q.w*.72,h:kh}}
+ solids.push(b.k);
+ if(b.id==='cdz'){for(const ty of [228,288])for(const tx of [348,418,488]){const t=wr([tx,ty,48,22]);tables.push(t);solids.push(t)}}
+ if(b.id==='xumi'){const t=wr([190,280,44,20]);tables.push(t);solids.push(t)}
+});
+INFO.R=wr(INFO.r);INFO.k=wr([116,468,40,14]);solids.push(INFO.k);
+const blocked=(x,y)=>{if(!inHall(x,y,R+6))return true;for(const s of solids)if(x>s.x-R&&x<s.x+s.w+R&&y>s.y-R&&y<s.y+s.h+R)return true;return false};
+const cols=Math.ceil(W/C),rows=Math.ceil(H/C),N=cols*rows,walk=new Uint8Array(N);
+for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)walk[r*cols+c]=blocked(c*C+C/2,r*C+C/2)?0:1;
+const ci=(x,y)=>Math.max(0,Math.min(rows-1,Math.floor(y/C)))*cols+Math.max(0,Math.min(cols-1,Math.floor(x/C)));
+const cc=i=>({x:(i%cols)*C+C/2,y:Math.floor(i/cols)*C+C/2});
+function nearW(i){if(walk[i])return i;const c0=i%cols,r0=(i/cols)|0;for(let d=1;d<60;d++)for(let dy=-d;dy<=d;dy++)for(let dx=-d;dx<=d;dx++){if(Math.abs(dx)!==d&&Math.abs(dy)!==d)continue;const c=c0+dx,r=r0+dy;if(c<0||r<0||c>=cols||r>=rows)continue;const j=r*cols+c;if(walk[j])return j}return i}
+const los=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,n=Math.ceil(Math.hypot(dx,dy)/3);for(let k=1;k<=n;k++)if(!walk[ci(a.x+dx*k/n,a.y+dy*k/n)])return false;return true};
+const gA=new Float32Array(N),came=new Int32Array(N),stamp=new Int32Array(N),cls=new Int32Array(N);let gen=0;
+function astar(ax,ay,bx,by){const s=nearW(ci(ax,ay)),t=nearW(ci(bx,by));gen++;const hp=[],hf=[];
+ const push=(i,f)=>{hp.push(i);hf.push(f);let k=hp.length-1;while(k){const p=(k-1)>>1;if(hf[p]<=hf[k])break;[hp[p],hp[k]]=[hp[k],hp[p]];[hf[p],hf[k]]=[hf[k],hf[p]];k=p}};
+ const pop=()=>{const top=hp[0],li=hp.pop(),lf=hf.pop();if(hp.length){hp[0]=li;hf[0]=lf;let k=0;for(;;){let l=2*k+1,r=l+1,m=k;if(l<hp.length&&hf[l]<hf[m])m=l;if(r<hp.length&&hf[r]<hf[m])m=r;if(m===k)break;[hp[m],hp[k]]=[hp[k],hp[m]];[hf[m],hf[k]]=[hf[k],hf[m]];k=m}}return top};
+ const tc=t%cols,tr=(t/cols)|0,h=i=>{const dx=Math.abs(i%cols-tc),dy=Math.abs(((i/cols)|0)-tr);return dx+dy-.586*Math.min(dx,dy)};
+ stamp[s]=gen;gA[s]=0;came[s]=-1;push(s,h(s));let found=false,it=0;
+ while(hp.length&&it++<90000){const i=pop();if(i===t){found=true;break}if(cls[i]===gen)continue;cls[i]=gen;const c=i%cols,r=(i/cols)|0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nc=c+dx,nr=r+dy;if(nc<0||nr<0||nc>=cols||nr>=rows)continue;const j=nr*cols+nc;if(!walk[j]||cls[j]===gen)continue;if(dx&&dy&&(!walk[r*cols+nc]||!walk[nr*cols+c]))continue;
+   const g=gA[i]+(dx&&dy?1.414:1);if(stamp[j]!==gen||g<gA[j]){stamp[j]=gen;gA[j]=g;came[j]=i;push(j,g+h(j))}}}
+ if(!found)return null;const pts=[];for(let i=t;i!==-1;i=came[i])pts.push(cc(i));pts.reverse();
+ const out=[pts[0]];let k=0;while(k<pts.length-1){let j=pts.length-1;while(j>k+1&&!los(pts[k],pts[j]))j--;out.push(pts[j]);k=j}return out}
+function entry(b){const q=b.R;let best=null,bd=1e9;const tx=q.x+q.w/2,ty=b.v?q.y+q.h/2:Math.min(q.y+q.h-14,b.k.y+b.k.h+26);const fx=b.v?b.k.x+b.k.w+24:tx;
+ for(let y=q.y+8;y<q.y+q.h-4;y+=C)for(let x=q.x+8;x<q.x+q.w-4;x+=C){if(!walk[ci(x,y)])continue;const d=Math.hypot(x-fx,y-ty);if(d<bd){bd=d;best={x,y}}}return best||{x:tx,y:q.y+q.h+14}}
+B.forEach(b=>{b.e=entry(b);b.staff=b.id==='hall'?{x:b.desk.x+b.desk.w/2,y:b.desk.y-4}:b.v?{x:b.k.x+b.k.w+16,y:b.k.y+b.k.h*.35}:{x:b.k.x+b.k.w*.3,y:b.k.y+b.k.h+12}});
+INFO.e={x:INFO.k.x+INFO.k.w/2,y:INFO.k.y+INFO.k.h+22};INFO.staff={x:INFO.k.x+INFO.k.w/2,y:INFO.k.y-6};
+
+// ===== 角色 =====
+const LOOKS=[{nm:'學姊',sh:'#2f6fe0',pa:'#232a3d',ha:'#2b1d16',hs:'long',sk:'#f3cfb3'},{nm:'暖男',sh:'#f2f2f2',pa:'#3a4766',ha:'#1d1d22',hs:'short',sk:'#eac0a0',tie:'#2563d9'},{nm:'長髮帥',sh:'#1f2430',pa:'#1a1d26',ha:'#3b2a20',hs:'tail',sk:'#efc7a8'},{nm:'背包客',sh:'#e8770e',pa:'#4a5a3a',ha:'#5a3a22',hs:'cap',sk:'#e0b08c'}];
+const pal=['#d6336c','#2f9e44','#7048c4','#0f9d92','#e8770e','#495057','#c2255c','#1971c2','#f08c00','#5c940d'];
+function person(g,p,look,sc){const ph=p.t||0,mv=p.mv;const sw=mv?Math.sin(ph*11):0,bob=mv?Math.abs(sw)*1.6:0;g.save();g.translate(p.x,p.y);if(sc)g.scale(sc,sc);
+ g.fillStyle='rgba(20,24,40,.22)';g.beginPath();g.ellipse(0,1,11,4.5,0,0,7);g.fill();
+ const d=p.d||'down',side=d==='left'?-1:d==='right'?1:0;
+ g.fillStyle=look.pa;g.beginPath();g.roundRect(-6+side,-10+sw*1.5,5,11,2);g.roundRect(1+side,-10-sw*1.5,5,11,2);g.fill();
+ g.translate(0,-bob);
+ if(look.hs==='cap'&&d!=='down'){g.fillStyle='#556b2f';g.beginPath();g.roundRect(-7,-22,14,13,4);g.fill()}
+ g.fillStyle=look.sh;g.beginPath();g.roundRect(-9,-24,18,16,6);g.fill();
+ g.fillStyle=look.sk;g.beginPath();g.roundRect(-12,-21+sw*2,4,10,2);g.roundRect(8,-21-sw*2,4,10,2);g.fill();
+ if(look.tie&&d==='down'){g.fillStyle=look.tie;g.fillRect(-1.5,-23,3,9)}
+ if(look.hs==='long'&&d!=='up'){g.fillStyle=look.ha;g.beginPath();g.roundRect(-9,-33,18,17,5);g.fill()}
+ g.fillStyle=look.sk;g.beginPath();g.arc(0,-31,8.5,0,7);g.fill();
+ g.fillStyle=look.ha;g.beginPath();
+ if(d==='up'){g.arc(0,-31,8.8,0,7);g.fill();if(look.hs==='long'){g.beginPath();g.roundRect(-9,-31,18,16,5);g.fill()}if(look.hs==='tail'){g.beginPath();g.ellipse(0,-20,3,6,0,0,7);g.fill()}}
+ else{g.arc(0,-32,8.9,Math.PI*1.02,Math.PI*1.98);g.fill();g.beginPath();g.ellipse(side*3,-37,8,4.2,0,0,7);g.fill();
+  if(look.hs==='tail'&&side){g.beginPath();g.ellipse(-side*9,-27,3,6,side*.4,0,7);g.fill()}
+  g.fillStyle='#1a1a22';if(side){g.beginPath();g.arc(side*4.5,-30,1.3,0,7);g.fill()}else{g.beginPath();g.arc(-3,-30,1.3,0,7);g.arc(3,-30,1.3,0,7);g.fill()}}
+ if(look.hs==='cap'){g.fillStyle='#2b3a55';g.beginPath();g.arc(0,-34,8.6,Math.PI,0);g.fill();if(d==='down'){g.fillRect(-8,-35,16,3)}else if(side){g.fillRect(side>0?2:-11,-35,9,3)}}
+ if(look.badge){g.fillStyle=look.badge;g.beginPath();g.roundRect(-5,-19,10,7,1.5);g.fill()}
+ g.restore()}
+
+// ===== 狀態 =====
+const cv=document.getElementById('game'),cx=cv.getContext('2d');let vw=0,vh=0,dpr=1,zoom=1;
+const me={x:200*S,y:515*S,d:'up',t:0,mv:false,look:LOOKS[0],name:'訪客',path:null,goal:null};
+const cam={x:me.x,y:me.y-120};let started=false,cur=null,openOnArrive=null,clickFx=null;
+let visited=new Set(),wishes=[];
+try{visited=new Set(JSON.parse(localStorage.getItem('itm_v')||'[]'));wishes=JSON.parse(localStorage.getItem('itm_w')||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem('itm_v',JSON.stringify([...visited]));localStorage.setItem('itm_w',JSON.stringify(wishes))}catch(e){}};
+const npcs=[];const spots=B.map(b=>b.e).concat([{x:140*S,y:110*S},{x:300*S,y:160*S},{x:580*S,y:150*S},{x:730*S,y:200*S},{x:130*S,y:430*S}]);
+for(let i=0;i<14;i++){const sp=spots[i%spots.length];npcs.push({x:sp.x+(Math.random()-.5)*20,y:sp.y+(Math.random()-.5)*20,d:'down',t:Math.random()*5,mv:false,path:null,wait:Math.random()*4,sp:55+Math.random()*30,
+ look:{sh:pal[i%pal.length],pa:['#2b2f3a','#3a4766','#5a4a3a','#24303f'][i%4],ha:['#1d1d22','#3b2a20','#6b4a2a','#2b1d16','#999'][i%5],hs:['short','long','tail','short','cap'][i%5],sk:['#f3cfb3','#e0b08c','#c99878','#eac0a0'][i%4]}})}
+const staffLook={sh:'#161a2b',pa:'#161a2b',ha:'#1d1d22',hs:'short',sk:'#eac0a0',badge:'#ffd23f'};
+
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;zoom=vw<720?.8:Math.max(.5,Math.min(1.1,Math.min(vw/1650,vh/980)))}
+addEventListener('resize',resize);resize();
+
+// ===== 小地圖底圖 =====
+const mm=document.getElementById('mm'),mg=mm.getContext('2d'),MS=mm.width/W,base=document.createElement('canvas');base.width=mm.width;base.height=mm.height;
+{const g=base.getContext('2d');g.scale(MS,MS);g.fillStyle='#f4ecdd';hallPath(g);g.fill();B.forEach(b=>{g.fillStyle=ST[b.st].c;g.globalAlpha=.85;g.fillRect(b.R.x,b.R.y,b.R.w,b.R.h)});g.globalAlpha=1}
+function hallPath(g){g.beginPath();g.moveTo(0,0);g.lineTo(W,0);g.lineTo(W,365*S);g.lineTo(286*S,365*S);g.lineTo(286*S,H);g.lineTo(0,H);g.closePath()}
+
+// ===== 輸入 =====
+const keys={};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();keys[k]=true;
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+ if(!started)return;
+ if((k==='e'||k===' '||k==='enter')&&cur)openPanel(cur);
+ if(k==='escape'){closeAll()}
+ if(k==='m')toggleGuide();if(k==='p')openPass();if(k==='h')document.getElementById('intro').classList.add('on');
+ if(k==='='||k==='+')zoom=Math.min(1.8,zoom*1.15);if(k==='-')zoom=Math.max(.45,zoom/1.15)});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+const toWorld=(sx,sy)=>({x:(sx-vw/2)/zoom+cam.x,y:(sy-vh/2)/zoom+cam.y});
+const boothAt=(x,y)=>B.concat([INFO]).find(b=>x>b.R.x&&x<b.R.x+b.R.w&&y>b.R.y&&y<b.R.y+b.R.h);
+function goTo(x,y,b){const p=astar(me.x,me.y,x,y);if(p){p.shift();me.path=p;openOnArrive=b||null;clickFx={x:p.length?p[p.length-1].x:x,y:p.length?p[p.length-1].y:y,t:0}}}
+function goBooth(b){closeDrawer();goTo(b.e.x,b.e.y,b);if(innerWidth<720)toggleGuide(false)}
+let downAt=null;
+cv.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY};cv.focus()});
+cv.addEventListener('pointerup',e=>{if(!started||!downAt)return;if(Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>10)return;const w=toWorld(e.clientX,e.clientY);const b=boothAt(w.x,w.y);
+ if(b){if(cur===b){openPanel(b);return}goTo(b.e.x,b.e.y,b)}else goTo(w.x,w.y,null)});
+cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const w=toWorld(e.clientX,e.clientY);cv.style.cursor=boothAt(w.x,w.y)?'pointer':'default'});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.45,Math.min(1.8,zoom*(e.deltaY<0?1.1:1/1.1)))},{passive:false});
+mm.addEventListener('click',e=>{const r=mm.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;const b=boothAt(x,y);b?goTo(b.e.x,b.e.y,b):goTo(x,y,null)});
+// 搖桿
+const joy=document.getElementById('joy'),knob=joy.firstElementChild;let jv={x:0,y:0},jid=null;
+addEventListener('touchstart',()=>document.body.classList.add('touch'),{once:true,passive:true});
+const jmove=e=>{const r=joy.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const m=Math.hypot(dx,dy),L=46;if(m>L){dx*=L/m;dy*=L/m}knob.style.transform=`translate(${dx}px,${dy}px)`;jv={x:dx/L,y:dy/L}};
+joy.addEventListener('pointerdown',e=>{jid=e.pointerId;joy.setPointerCapture(jid);jmove(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)jmove(e)});
+const jend=()=>{jid=null;jv={x:0,y:0};knob.style.transform=''};joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
+document.getElementById('act').onclick=()=>{if(cur)openPanel(cur);else toggleGuide()};
+
+// ===== 介面 =====
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=$('toast');
+function showToast(b){if(!b){toast.classList.remove('on');return}const isI=b===INFO;const c=isI?'#161a2b':ST[b.st].c;
+ toast.querySelector('.num').style.background=c;toast.querySelector('.num').textContent=isI?'i':b.st;
+ toast.querySelector('.t1').textContent=isI?'入口・參觀資訊':`第 ${b.st} 站・${ST[b.st].n}`;
+ toast.querySelector('.t2').textContent=isI?'服務台':b.id==='hall'?'AI 時代講堂・四天議程':b.p.map(k=>P[k].t).join('、');
+ toast.classList.add('on')}
+$('tOpen').onclick=()=>cur&&openPanel(cur);
+function prodCard(k){const p=P[k];return `<div class="pcard">${p.star?'<span class="star">★ 資訊月六大亮點</span><br>':''}<span class="stb" style="background:${ST[p.st].c}">第 ${p.st} 站</span>${p.tag?`<span class="stb" style="background:#161a2b">${esc(p.tag)}</span>`:''}
+ <h4>${esc(p.t)}</h4><div class="unit">展出單位：${esc(p.u)}</div><div style="font-size:14px;line-height:1.65">${esc(p.d)}</div>
+ ${p.pl?`<div class="play"><b>在主題館可以這樣玩</b>${esc(p.pl)}</div>`:''}
+ ${p.f?`<ul class="feat">${p.f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+ ${p.to?`<div class="note">適合對象：${esc(p.to)}</div>`:''}${p.note?`<div class="note">${esc(p.note)}</div>`:''}
+ ${p.lec?`<div class="talk">AI 時代講堂｜${esc(p.lec)} 登台分享</div>`:''}</div>`}
+function lecHTML(day){return `<div class="days">${Object.keys(LEC).map(d=>`<button data-day="${d}" class="${d===day?'on':''}">${d}</button>`).join('')}</div>`+LEC[day].map(l=>`<div class="lec"><time>${l[0]}</time><div><b>${esc(l[1])}</b><span>${esc(l[2])}</span></div></div>`).join('')}
+function openPanel(b){const dr=$('drawer'),hd=$('dHead'),bd=$('dBody');
+ if(b===INFO){hd.style.background='#161a2b';hd.querySelector('.k').textContent='入口・服務台';hd.querySelector('h2').textContent='參觀資訊';hd.querySelector('p').textContent='免費入場，帶家人朋友一起來';
+  bd.innerHTML=`<div class="pcard"><h4>2026 展期（已閉幕）</h4><div style="font-size:14px;line-height:1.8">2026/11/12（四）– 11/15（日）<br>每日 10:00 – 18:00<br>台北世貿一館（臺北市信義路五段 5 號）・免費參觀</div><div class="talk">明年見：2027.11.11 – 11.13</div></div>
+  <div class="pcard"><h4>交通</h4><div style="font-size:14px">捷運淡水信義線「台北 101／世貿站」出站，步行約 5 分鐘。展期周邊車多，建議搭乘大眾運輸。</div></div>
+  <div class="pcard"><h4>怎麼逛</h4><div style="font-size:14px">從左下角入口出發，照 1 → 6 的順序往右逛，現場大約 60–90 分鐘。地上的黃色導引線就是建議路線。</div>${[1,2,3,4,5,6].map(i=>`<span class="stb" style="background:${ST[i].c}">${i} ${ST[i].n}</span>`).join('')}</div>
+  <div class="pcard"><h4>AI 護照</h4><div style="font-size:14px">到第 5 站創建自己的 AI 分身，領取 AI 護照；邊逛邊解鎖任務領取贈品；與數位分身合照，就能抽 AI 筆電。</div><button class="gobtn" data-go="pass">帶我去第 5 站</button></div>
+  <div class="src">資料來源：<a href="https://ai2026.itmonth.tw/" target="_blank" rel="noopener">ai2026.itmonth.tw</a></div>`}
+ else{const s=ST[b.st];hd.style.background=s.c;hd.querySelector('.k').textContent=`第 ${b.st} 站・${s.stage}`;hd.querySelector('h2').textContent=s.n;hd.querySelector('p').textContent=s.sub;
+  let h=`<p class="desc">${esc(s.d)}</p>`;
+  if(b.st===1)h+=`<div class="sec"><h3>先看數據・《2025台灣網路報告》TWNIC</h3><div class="stats"><div><b>43.19%</b>台灣民眾使用過生成式 AI</div><div><b>66.23%</b>用過的人認為能用 AI 完成想做的事</div><div><b>60.21%</b>過去三個月曾接觸詐騙訊息</div></div></div>`;
+  if(b.id==='hall')h+=`<div class="sec"><h3>四天議程・每天 13:00–17:00，一小時一場（每場 50 分鐘）</h3><div id="lecs">${lecHTML(Object.keys(LEC)[0])}</div><div class="note">議程依主辦單位公告為準；11/15 16:00 場次官網標示陸續公布。</div></div>`;
+  else h+=`<div class="sec"><h3>${esc(b.s)}・展出 ${b.p.length} 項</h3>${b.p.map(prodCard).join('')}</div>`;
+  if(b.id==='pass')h+=`<div class="pcard"><h4>和你的數位分身許願</h4><div style="font-size:14px">未來科技可以幫你做到什麼？寫下來，願望會收進你的 AI 護照。</div><form class="wish" id="wf"><input id="wi" maxlength="40" placeholder="例如：AI 幫爸媽辨識詐騙電話" aria-label="願望"><button>許願</button></form><ul class="wl">${wishes.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`;
+  h+=`<div class="sec"><h3>這站聊</h3><div class="chips">${s.tp.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div></div>`;
+  const nx=B.find(x=>x.st===b.st+1);if(nx)h+=`<button class="gobtn" data-go="${nx.id}">前往下一站：${nx.st} ${ST[nx.st].n} →</button>`;
+  h+=`<div class="src">資料來源：<a href="https://ai2026.itmonth.tw/" target="_blank" rel="noopener">ai2026.itmonth.tw</a> 主題館規劃資料、EDTECH INDEX</div>`;bd.innerHTML=h}
+ bd.scrollTop=0;dr.classList.add('on');toast.classList.remove('on')}
+$('dBody').addEventListener('click',e=>{const d=e.target.closest('[data-day]');if(d){$('lecs').innerHTML=lecHTML(d.dataset.day);return}
+ const g=e.target.closest('[data-go]');if(g){goBooth(B.find(b=>b.id===g.dataset.go))}});
+$('dBody').addEventListener('submit',e=>{e.preventDefault();const v=$('wi').value.trim();if(!v)return;wishes.unshift(v);wishes=wishes.slice(0,12);save();openPanel(cur||B.find(b=>b.id==='pass'))});
+const closeDrawer=()=>{if(!$('drawer').classList.contains('on'))return;$('drawer').classList.remove('on');if(cur)showToast(cur)};$('dX').onclick=closeDrawer;
+function toggleGuide(f){const g=$('guide');g.classList.toggle('on',f===undefined?!g.classList.contains('on'):f);if(g.classList.contains('on'))renderGuide()}
+function renderGuide(){$('gList').innerHTML=`<div class="gtip">黃點＝已蓋章。點任一攤位，角色會自動走過去。</div><button class="gb plain" data-b="info" style="padding-left:12px">入口・服務台<small>展期、交通、怎麼逛</small></button>`+[1,2,3,4,5,6].map(i=>`<div class="gst"><div class="gsh"><i style="background:${ST[i].c}">${i}</i><div><b>${ST[i].n}</b><small>${ST[i].stage}・${esc(ST[i].sub)}</small></div></div>${B.filter(b=>b.st===i).map(b=>`<button class="gb ${visited.has(b.id)?'done':''}" data-b="${b.id}">${esc(b.id==='hall'?'講堂四天議程':b.p.map(k=>P[k].t).join('、'))}<small>${esc(b.id==='hall'?'AI 時代講堂':P[b.p[0]].u)}</small></button>`).join('')}</div>`).join('')}
+$('gList').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;goBooth(b.dataset.b==='info'?INFO:B.find(x=>x.id===b.dataset.b))});
+$('bGuide').onclick=()=>toggleGuide();$('gX').onclick=()=>toggleGuide(false);
+function openPass(){const st=$('stamps');st.innerHTML=B.map(b=>{const on=visited.has(b.id);return `<div class="stamp ${on?'on':''}" style="${on?`color:${ST[b.st].c}`:''}"><em>第${b.st}站</em>${esc(b.s)}</div>`}).join('');
+ $('pbar').style.width=(visited.size/16*100)+'%';$('myw').innerHTML=wishes.length?`<h3 style="font-size:14px;margin:18px 0 6px">我的願望</h3><ul class="wl">${wishes.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';$('pass').classList.add('on')}
+$('bPass').onclick=openPass;$('bHelp').onclick=()=>$('intro').classList.add('on');
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!=='intro')m.classList.remove('on');if(e.target.closest('[data-close]'))m.classList.remove('on')}));
+function closeAll(){closeDrawer();toggleGuide(false);document.querySelectorAll('.modal').forEach(m=>{if(m.id!=='intro'||started)m.classList.remove('on')})}
+const updPC=()=>{$('pc').textContent=`${visited.size}/16`};updPC();
+// 開場
+$('seq').innerHTML=[1,2,3,4,5,6].map(i=>`<span style="background:${ST[i].c}">${i} ${ST[i].n}</span>`).join('');
+$('av').innerHTML=LOOKS.map((l,i)=>`<button data-i="${i}" class="${i?'':'on'}" aria-label="${l.nm}"><canvas width="120" height="120"></canvas>${l.nm}</button>`).join('');
+$('av').querySelectorAll('canvas').forEach((c,i)=>{const g=c.getContext('2d');g.fillStyle='#eef0f7';g.beginPath();g.arc(60,64,46,0,7);g.fill();person(g,{x:60,y:104,d:'down'},LOOKS[i],2.1)});
+$('av').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('av').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));me.look=LOOKS[+b.dataset.i]};
+$('start').onclick=()=>{me.name=($('nmI').value.trim()||'訪客').slice(0,8);$('intro').classList.remove('on');$('start').textContent='回到展場';started=true;cv.focus();
+ if(!sessionStorage.getItem('itm_g')){try{sessionStorage.setItem('itm_g','1')}catch(e){}setTimeout(()=>toggleGuide(innerWidth>720),600)}};
+
+// ===== 更新 =====
+function setDir(o,vx,vy){if(Math.abs(vx)>Math.abs(vy))o.d=vx>0?'right':'left';else if(vy)o.d=vy>0?'down':'up'}
+function step(o,vx,vy,dt){const nx=o.x+vx*dt,ny=o.y+vy*dt;let moved=false;if(!blocked(nx,o.y)){o.x=nx;moved=true}if(!blocked(o.x,ny)){o.y=ny;moved=true}return moved}
+function follow(o,sp,dt){if(!o.path||!o.path.length)return false;const t=o.path[0],dx=t.x-o.x,dy=t.y-o.y,d=Math.hypot(dx,dy);if(d<4){o.path.shift();return true}
+ const vx=dx/d*sp,vy=dy/d*sp;setDir(o,vx,vy);const nx=o.x+vx*dt,ny=o.y+vy*dt;if(Math.hypot(t.x-nx,t.y-ny)>d){o.x=t.x;o.y=t.y}else{o.x=nx;o.y=ny}return true}
+let last=performance.now(),hint=0;
+function update(dt){let ix=0,iy=0;if(started&&!$('pass').classList.contains('on')){if(keys.a||keys.arrowleft)ix--;if(keys.d||keys.arrowright)ix++;if(keys.w||keys.arrowup)iy--;if(keys.s||keys.arrowdown)iy++;ix+=jv.x;iy+=jv.y}
+ const m=Math.hypot(ix,iy);const sp=(keys.shift?270:165);me.mv=false;
+ if(m>.15){me.path=null;openOnArrive=null;const k=Math.min(1,m)/m;setDir(me,ix,iy);me.mv=step(me,ix*k*sp,iy*k*sp,dt)}
+ else if(me.path){me.mv=follow(me,sp*1.15,dt);if(!me.path.length){me.path=null;me.mv=false;if(openOnArrive){openPanel(openOnArrive);openOnArrive=null}}}
+ if(me.mv)me.t+=dt;
+ const b=boothAt(me.x,me.y)||null;if(b!==cur){cur=b;showToast(b);const l=$('loc');l.querySelector('span').textContent=b?(b===INFO?'服務台':`第 ${b.st} 站・${b.s}`):'走道';l.querySelector('i').style.background=b&&b!==INFO?ST[b.st].c:'#888';
+  if(b&&b!==INFO&&!visited.has(b.id)){visited.add(b.id);save();updPC();b.pop=1;if(visited.size===16)setTimeout(()=>$('done').classList.add('on'),700)}}
+ for(const n of npcs){n.mv=false;if(n.path&&n.path.length){n.mv=follow(n,n.sp,dt);if(n.mv)n.t+=dt}else{n.path=null;n.wait-=dt;if(n.wait<=0){const sp=spots[(Math.random()*spots.length)|0];n.path=astar(n.x,n.y,sp.x+(Math.random()-.5)*30,sp.y+(Math.random()-.5)*30);n.wait=2+Math.random()*5}}}
+ const hw=vw/2/zoom,hh=vh/2/zoom,cl=(v,h,L)=>L+160<2*h?L/2:Math.max(h-80,Math.min(L-h+80,v));const tx=cl(me.x,hw,W),ty=cl(me.y-20,hh,H),ex=Math.min(1,dt*5);cam.x+=(tx-cam.x)*ex;cam.y+=(ty-cam.y)*ex;
+ B.forEach(b=>{if(b.pop)b.pop=Math.max(0,b.pop-dt*.8)});if(clickFx){clickFx.t+=dt;if(clickFx.t>.6)clickFx=null}}
+
+// ===== 繪圖 =====
+const FONT='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+function rr(g,x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+function label(g,txt,x,y,size,bg,fg){g.font=`900 ${size}px ${FONT}`;const w=g.measureText(txt).width+size;rr(g,x-w/2,y-size*.8,w,size*1.6,size*.5);g.fillStyle=bg;g.fill();g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y+1)}
+const route=[[200,528],[135,440],[135,108],[150,55],[310,55],[310,156],[590,156],[590,60],[730,60],[730,300]].map(p=>[p[0]*S,p[1]*S]);
+function draw(time){const g=cx;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0d1326';g.fillRect(0,0,vw,vh);
+ g.setTransform(dpr*zoom,0,0,dpr*zoom,(vw/2-cam.x*zoom)*dpr,(vh/2-cam.y*zoom)*dpr);
+ // 外牆陰影 + 地坪
+ g.save();g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=60;g.fillStyle='#f4ecdd';hallPath(g);g.fill();g.restore();
+ g.save();hallPath(g);g.clip();g.strokeStyle='#e6d9c2';g.lineWidth=1;g.beginPath();for(let x=0;x<=W;x+=48){g.moveTo(x,0);g.lineTo(x,H)}for(let y=0;y<=H;y+=48){g.moveTo(0,y);g.lineTo(W,y)}g.stroke();
+ // 站區地毯
+ [[1,0,330,286,202],[2,0,0,300,330],[3,300,0,313,165],[4,300,165,313,200],[5,600,0,135,365],[6,735,0,200,365]].forEach(z=>{g.fillStyle=ST[z[0]].c;g.globalAlpha=.06;g.fillRect(z[1]*S,z[2]*S,z[3]*S,z[4]*S)});g.globalAlpha=1;
+ // 導引黃線
+ g.strokeStyle='#ffcf1f';g.lineWidth=12;g.lineJoin='round';g.lineCap='round';g.globalAlpha=.85;g.beginPath();route.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
+ g.strokeStyle='#fff';g.lineWidth=2.5;g.setLineDash([10,16]);g.lineDashOffset=-time/40;g.stroke();g.setLineDash([]);g.globalAlpha=1;g.restore();
+ // 牆與入口
+ g.strokeStyle='#2a3150';g.lineWidth=10;g.beginPath();g.moveTo(130*S,H);g.lineTo(0,H);g.lineTo(0,0);g.lineTo(W,0);g.lineTo(W,365*S);g.lineTo(286*S,365*S);g.lineTo(286*S,H);g.lineTo(250*S,H);g.stroke();
+ for(let i=0;i<10;i++){g.fillStyle=i%2?'#ffd23f':'#161a2b';g.fillRect(130*S+i*12*S,H-5,12*S,10)}label(g,'入口 ENTRANCE',190*S,H+22,15,'#ffd23f','#1a1a1a');
+ // 攤位
+ const pulse=.5+.5*Math.sin(time/300);
+ for(const b of B){const q=b.R,c=ST[b.st].c,on=cur===b;
+  g.fillStyle=c;g.globalAlpha=on?.26:.15;rr(g,q.x,q.y,q.w,q.h,12);g.fill();g.globalAlpha=1;g.lineWidth=on?4:2;g.strokeStyle=c;if(on){g.shadowColor=c;g.shadowBlur=14+10*pulse}g.stroke();g.shadowBlur=0;
+  if(b.pop){g.strokeStyle='#ffd23f';g.lineWidth=6*b.pop;rr(g,q.x-8*(1-b.pop),q.y-8*(1-b.pop),q.w+16*(1-b.pop),q.h+16*(1-b.pop),14);g.stroke()}}
+ for(const b of B)drawFurniture(g,b,time);
+ drawKiosk(g,INFO.k,'#161a2b',time,'i');
+ g.fillStyle='#fff';for(const ch of chairs){g.fillStyle='rgba(0,0,0,.12)';rr(g,ch.x-12,ch.y-6,24,20,5);g.fill();g.fillStyle='#fbfbfd';rr(g,ch.x-12,ch.y-10,24,20,5);g.fill();g.fillStyle='#dfe3ee';g.fillRect(ch.x-12,ch.y-10,24,5)}
+ for(const t of tables){g.fillStyle='rgba(0,0,0,.14)';rr(g,t.x,t.y+5,t.w,t.h,6);g.fill();g.fillStyle='#d9b88a';rr(g,t.x,t.y,t.w,t.h,6);g.fill();g.fillStyle='#2b3150';for(let i=0;i<3;i++){rr(g,t.x+8+i*(t.w-16)/3,t.y+8,(t.w-16)/3-8,t.h-18,3);g.fill()}}
+ // 站點徽章
+ for(let i=1;i<=6;i++){const [bx,by]=ST[i].b.map(v=>v*S);g.fillStyle='rgba(0,0,0,.2)';g.beginPath();g.arc(bx,by+4,20,0,7);g.fill();g.fillStyle=ST[i].c;g.beginPath();g.arc(bx,by,20,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=4;g.stroke();g.fillStyle='#fff';g.font=`900 20px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText(i,bx,by+1)}
+ // 目的地標記與路徑
+ if(me.path&&me.path.length){g.fillStyle='rgba(22,26,43,.5)';let px=me.x,py=me.y;for(const p of me.path){const d=Math.hypot(p.x-px,p.y-py),n=Math.floor(d/18);for(let k=1;k<=n;k++){g.beginPath();g.arc(px+(p.x-px)*k/n,py+(p.y-py)*k/n,3,0,7);g.fill()}px=p.x;py=p.y}}
+ if(clickFx){const a=1-clickFx.t/.6;g.strokeStyle=`rgba(255,210,63,${a})`;g.lineWidth=4;g.beginPath();g.ellipse(clickFx.x,clickFx.y,10+clickFx.t*40,(10+clickFx.t*40)*.5,0,0,7);g.stroke()}
+ // 人物（依 y 排序）
+ const ents=npcs.map(n=>({o:n,l:n.look})).concat(B.map(b=>({o:{x:b.staff.x,y:b.staff.y,d:b.v?'right':'down'},l:staffLook,st:b})),[{o:{x:INFO.staff.x,y:INFO.staff.y,d:'down'},l:staffLook}],[{o:me,l:me.look,me:1}]);
+ ents.sort((a,b)=>a.o.y-b.o.y);for(const e of ents){person(g,e.o,e.l)}
+ // 招牌
+ for(const b of B){const q=b.R,c=ST[b.st].c;const sz=q.w<100?11:q.w<250?13:17;const ly=b.id==='hall'?q.y+q.h-90:q.y-2;if(b.id==='hall'){label(g,b.s,q.x+q.w/2,q.y+q.h-12,17,c,'#fff')}else label(g,b.s,q.x+q.w/2,q.y+(b.k.y-q.y)/2+2>q.y+4?q.y+q.h-10:ly,sz,c,'#fff')}
+ label(g,'服務台',INFO.k.x+INFO.k.w/2,INFO.k.y+INFO.k.h+44,11,'#161a2b','#fff');
+ // 工作人員對話框
+ if(cur&&cur!==INFO){const s=cur.staff;g.font=`700 13px ${FONT}`;const t=cur.g,w=g.measureText(t).width+20;const bx=Math.min(Math.max(s.x,w/2+4),W-w/2-4),by=s.y-58;g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.25)';g.shadowBlur=10;rr(g,bx-w/2,by-15,w,30,10);g.fill();g.shadowBlur=0;g.beginPath();g.moveTo(s.x-6,by+14);g.lineTo(s.x+6,by+14);g.lineTo(s.x,by+22);g.fill();g.fillStyle='#161a2b';g.textAlign='center';g.textBaseline='middle';g.fillText(t,bx,by+1)}
+ // 玩家名牌
+ label(g,me.name,me.x,me.y-56,12,'#161a2b','#ffd23f');
+ // 小地圖
+ mg.clearRect(0,0,mm.width,mm.height);mg.drawImage(base,0,0);mg.fillStyle='rgba(255,255,255,.7)';for(const n of npcs){mg.fillRect(n.x*MS-1.5,n.y*MS-1.5,3,3)}
+ mg.strokeStyle='#161a2b';mg.lineWidth=2;mg.strokeRect((cam.x-vw/2/zoom)*MS,(cam.y-vh/2/zoom)*MS,vw/zoom*MS,vh/zoom*MS);
+ mg.fillStyle='#ffd23f';mg.strokeStyle='#161a2b';mg.lineWidth=2;mg.beginPath();mg.arc(me.x*MS,me.y*MS,6+pulse*2,0,7);mg.fill();mg.stroke()}
+function drawKiosk(g,k,c,time,ic){g.fillStyle='rgba(20,24,40,.18)';rr(g,k.x+3,k.y+8,k.w,k.h,6);g.fill();g.fillStyle='#ffffff';rr(g,k.x,k.y,k.w,k.h,6);g.fill();g.strokeStyle='#cdd2e0';g.lineWidth=1.5;g.stroke();
+ g.fillStyle=c;rr(g,k.x,k.y+k.h-5,k.w,5,3);g.fill();
+ if(ic==='i'){g.fillStyle='#161a2b';g.font=`900 11px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('i',k.x+k.w/2,k.y+k.h/2-1)}}
+function screen(g,x,y,w,h,c,time){g.fillStyle='#1b2035';rr(g,x,y,w,h,4);g.fill();const gr=g.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,c);gr.addColorStop(1,'#1b2035');g.fillStyle=gr;g.globalAlpha=.55+.25*Math.sin(time/500+x);rr(g,x+3,y+3,w-6,h-6,3);g.fill();g.globalAlpha=1}
+function drawFurniture(g,b,time){const c=ST[b.st].c,k=b.k;
+ if(b.id==='hall'){g.fillStyle='rgba(0,0,0,.18)';rr(g,k.x+4,k.y+10,k.w,k.h,10);g.fill();g.fillStyle='#3a3f58';rr(g,k.x,k.y,k.w,k.h,10);g.fill();screen(g,k.x+20,k.y+8,k.w-40,30,c,time);g.fillStyle='#fff';g.font=`900 13px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('AI 時代講堂',k.x+k.w/2,k.y+23);g.fillStyle='#d9b88a';rr(g,k.x+k.w/2-18,k.y+k.h-30,36,20,4);g.fill();
+  const d=b.desk;drawKiosk(g,d,c,time);return}
+ drawKiosk(g,k,c,time);
+ if(b.v){screen(g,k.x+5,k.y+8,k.w-10,k.h*.4,c,time);screen(g,k.x+5,k.y+k.h*.55,k.w-10,k.h*.38,c,time)}
+ else if(k.w>60){const n=k.w>200?3:k.w>110?2:1;for(let i=0;i<n;i++){const sw=(k.w-16)/n-6;screen(g,k.x+8+i*(sw+6),k.y+5,sw,k.h-14,c,time)}}
+ else screen(g,k.x+6,k.y+5,k.w-12,k.h-14,c,time);
+ if(b.id==='pass'){const q=b.R,cx0=q.x+q.w/2,cy0=q.y+q.h*.62;g.strokeStyle=c;g.globalAlpha=.35;g.lineWidth=7;g.lineCap='round';g.beginPath();for(let a=0;a<=Math.PI*2+.05;a+=.05){const s=Math.sin(a),cc2=Math.cos(a),dd=1+s*s;const x=cx0+70*cc2/dd,y=cy0+70*s*cc2/dd;a?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();g.globalAlpha=1}
+}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw(now);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
